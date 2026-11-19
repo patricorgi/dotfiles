@@ -74,11 +74,11 @@ local function filter_session(session)
 	return filtered
 end
 
-local save_and_quit = ya.sync(function(state, session)
-	if #session.tabs > 0 then
-		ps.pub_to(0, state.event, session)
-	end
-	ya.emit("quit", {})
+-- ps is only available in Yazi's synchronous Lua context.
+local save_session = ya.sync(function(state, session)
+	-- Ignore our own broadcast while the normal quit action is pending.
+	state.restored = true
+	ps.pub_to(0, state.event, session)
 end)
 
 local restore_session = ya.sync(function(state, unavailable)
@@ -143,8 +143,11 @@ return {
 	end,
 
 	entry = function(_, job)
-		if job.args[1] == "save-and-quit" then
-			save_and_quit(filter_session(get_current_session()))
+		if job.args[1] == "quit" or job.args[1] == "save-and-quit" then
+			local session = filter_session(get_current_session())
+			if #session.tabs > 0 then save_session(session) end
+			-- Only uppercase Q bypasses the manager's running-jobs prompt.
+			ya.emit(job.args[1] == "quit" and "quit" or "app:quit", {})
 		elseif job.args[1] == "remember-fallbacks" then
 			remember_fallbacks()
 		elseif job.args[1] == "apply-restored-session" then
