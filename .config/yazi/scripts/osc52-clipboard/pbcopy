@@ -1,0 +1,4 @@
+#!/bin/sh
+# Yazi has already sent the clipboard contents to Kitty via OSC 52.
+# Drain stdin and succeed so Yazi doesn't wait for an X11 helper.
+exec cat >/dev/null

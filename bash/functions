@@ -812,7 +812,12 @@ function yazi() {
 		args=(--cwd-file "$cwd_file" "${args[@]}")
 	fi
 
-	command yazi "${args[@]}"
+	local yazi_path=$PATH
+	local osc52_helpers="$HOME/dotfiles/.config/yazi/scripts/osc52-clipboard"
+	if [[ $OSTYPE == linux* && $TERM == xterm-kitty && -x $osc52_helpers/pbcopy ]]; then
+		yazi_path="$osc52_helpers:$yazi_path"
+	fi
+	PATH="$yazi_path" command yazi "${args[@]}"
 	local status=$?
 
 	if [ -x "$(command -v zoxide)" ] && [ -r "$cwd_file" ]; then
