@@ -1,6 +1,15 @@
 #!/bin/bash
 
-# NOTE: superseded by starship.rs
+# Keep these settings for both Starship and the legacy prompt.
+export GIT_PS1_SHOWDIRTYSTATE=true
+export PROMPT_DIRTRIM=3
+
+if [[ ${1-} == --starship ]]; then
+  export PS1 PS2
+  return
+fi
+
+# Legacy fallback when Starship is unavailable.
 
 parse_git_branch() {
   git branch 2> /dev/null | sed -e '/^[^*]/d' -e 's/* \(.*\)/(\1)/'
@@ -50,8 +59,6 @@ else
   hostStyle="${red}";
 fi;
 
-export GIT_PS1_SHOWDIRTYSTATE=true
-
 # Set the terminal title and prompt.
 PS1="\[\033]0;\W\007\]"; # working directory base name
 PS1+="\[${bold}\]"; # newline
@@ -71,7 +78,6 @@ if [[ "${SSH_TTY}" ]]; then
 fi
 
 export PS1;
-export PROMPT_DIRTRIM=3
 
 PS2="\[${yellow}\]→ \[${reset}\]";
 export PS2;
