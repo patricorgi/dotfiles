@@ -2,33 +2,22 @@
 
 function s() {
 	reset
+	local sshfs_args=("$@")
+	if [[ -n ${REX_SESSION:-} || -n ${REX_BLOCK:-} ]]; then
+		sshfs_args=(--controlpath-only "$@")
+	fi
 	if [[ -x "$HOME/.ssh/sshfs_on_login.py" ]]; then
-		"$HOME/.ssh/sshfs_on_login.py" "$@" </dev/null >/dev/null 2>&1 &
+		"$HOME/.ssh/sshfs_on_login.py" "${sshfs_args[@]}" </dev/null >/dev/null 2>&1 &
 	fi
-	kitty +kitten ssh "$@" || ssh "$@"
-}
-
-function _opencode_auth() {
-	local opencode_bin="${OPENCODE_BIN:-${HOME}/.opencode/bin/opencode}"
-	local password
-
-	if ! password=$("${opencode_bin}" service get password 2>/dev/null) || [[ -z "${password}" ]]; then
-		echo "Could not read the OpenCode service password from its configuration." >&2
-		return 1
+	if [[ -n ${REX_SESSION:-} || -n ${REX_BLOCK:-} ]]; then
+		command ssh "$@"
+	else
+		kitty +kitten ssh "$@" || ssh "$@"
 	fi
-
-	OPENCODE_SERVER_PASSWORD="${password}"
-}
-
-function _opencode_curl() {
-	_opencode_auth || return 1
-	local username="${OPENCODE_SERVER_USERNAME:-opencode}"
-	printf 'user = "%s:%s"\n' "${username}" "${OPENCODE_SERVER_PASSWORD}" | \
-		env -u LD_LIBRARY_PATH curl --config - "$@"
 }
 
 function _opencode_check_cpu_quota() {
-	local unit="opencode-shared-4096-cpuquota.service"
+	local unit="opencode.service"
 	local quota
 
 	if ! quota=$(systemctl --user show "${unit}" --property=CPUQuotaPerSecUSec --value); then
@@ -43,18 +32,17 @@ function _opencode_check_cpu_quota() {
 }
 
 function opstatus() {
-	systemctl --user show opencode-shared-4096-cpuquota.service \
+	systemctl --user show opencode.service \
 		--property=ActiveState --property=SubState --property=MainPID --property=CPUQuotaPerSecUSec
 }
 
 function opstart() {
-	local unit="opencode-shared-4096-cpuquota.service"
 	_opencode_check_cpu_quota || return 1
-	systemctl --user start "${unit}"
+	systemctl --user start opencode.service
 }
 
 function opstop() {
-	systemctl --user stop opencode-shared-4096-cpuquota.service
+	systemctl --user stop opencode.service
 }
 
 function ops() {
@@ -66,20 +54,23 @@ function ops() {
 }
 
 function opactive() {
-	_opencode_auth || return 1
-	local port="${OPENCODE_PORT:-4096}"
 	local dir
 	local active
 	local sessions
 
+	if ! systemctl --user is-active --quiet opencode.service; then
+		echo "OpenCode systemd service is not running." >&2
+		return 1
+	fi
+
 	dir=$(pwd -P) || return 1
 
-	if ! active=$(_opencode_curl --fail --silent --show-error "http://127.0.0.1:${port}/api/session/active"); then
+	if ! active=$(opencode api get /api/session/active); then
 		echo "OpenCode active sessions could not be queried." >&2
 		return 1
 	fi
 
-	if ! sessions=$(_opencode_curl --fail --silent --show-error --get --data-urlencode "directory=${dir}" --data-urlencode "limit=1000" "http://127.0.0.1:${port}/api/session"); then
+	if ! sessions=$(opencode api get /api/session --param "directory=${dir}" --param limit=1000); then
 		echo "OpenCode sessions could not be queried." >&2
 		return 1
 	fi
@@ -105,20 +96,23 @@ function opactive() {
 }
 
 function oprestart() {
-	_opencode_auth || return 1
-	local port="${OPENCODE_PORT:-4096}"
 	local active
 	local active_count
 
-	if ! active=$(_opencode_curl --fail --silent --show-error "http://127.0.0.1:${port}/api/session/active"); then
-		echo "OpenCode server status could not be queried; refusing to restart."
+	if ! systemctl --user is-active --quiet opencode.service; then
+		echo "OpenCode systemd service is not running; refusing to restart." >&2
+		return 1
+	fi
+
+	if ! active=$(opencode api get /api/session/active); then
+		echo "OpenCode server status could not be queried; refusing to restart." >&2
 		return 1
 	fi
 
 	if ! active_count=$(printf '%s' "$active" | perl -MJSON::PP -e '
 		my $response = decode_json(do { local $/; <STDIN> });
 		my $sessions = ref($response) eq "HASH" ? $response->{data} : undef;
-		die "Unexpected OpenCode API response\n" unless ref($sessions) eq "HASH";
+		die "Unexpected OpenCode active-session response\n" unless ref($sessions) eq "HASH";
 		print scalar keys %$sessions;
 	'); then
 		echo "OpenCode active-session response was invalid; refusing to restart." >&2
@@ -131,7 +125,7 @@ function oprestart() {
 	fi
 
 	_opencode_check_cpu_quota || return 1
-	systemctl --user restart opencode-shared-4096-cpuquota.service
+	systemctl --user restart opencode.service
 }
 
 function lbd() {
@@ -177,17 +171,18 @@ function ganga_session() {
 }
 
 function op() {
-	_opencode_auth || return 1
-	local port="${OPENCODE_PORT:-4096}"
 	local opencode_bin="${OPENCODE_BIN:-${HOME}/.opencode/bin/opencode}"
 	local dir="${PWD:-$(pwd -P)}"
-	local tmux_env="${TMUX:-}"
-	local tmux_pane_env="${TMUX_PANE:-}"
+
 	if [[ -d "/proc/${BASHPID}/cwd" ]]; then
 		dir="/proc/${BASHPID}/cwd"
 	fi
-	TMUX="${tmux_env}" TMUX_PANE="${tmux_pane_env}" OPENCODE_SERVER_USERNAME="${OPENCODE_SERVER_USERNAME:-opencode}" OPENCODE_SERVER_PASSWORD="${OPENCODE_SERVER_PASSWORD}" \
-		taskset --cpu-list 0 nice -n 10 "${opencode_bin}" --server "http://127.0.0.1:${port}" "$@" "${dir}"
+
+	if ! systemctl --user is-active --quiet opencode.service; then
+		opstart || return 1
+	fi
+
+	"${opencode_bin}" "$@" "${dir}"
 }
 
 function opconnect() {
@@ -213,11 +208,18 @@ function fssh() {
 }
 
 function i() {
-	filename="${1}"
+	local filename="${1}"
+	local -a image_viewer=(kitty +kitten icat)
+	if command -v kitten >/dev/null 2>&1; then
+		image_viewer=(kitten icat)
+	fi
+	if [[ -n "${SSH_CONNECTION:-}" ]]; then
+		image_viewer+=(--transfer-mode=stream)
+	fi
 	if [[ "${filename}" == *.pdf ]]; then
-		convert -trim -density 90 "${filename}" PNG:- | kitty +kitten icat
+		convert -trim -density 90 "${filename}" PNG:- | "${image_viewer[@]}"
 	else
-		kitty +kitten icat "${filename}"
+		"${image_viewer[@]}" "${filename}"
 	fi
 }
 
@@ -401,7 +403,6 @@ from time import monotonic, sleep
 
 import ROOT
 
-
 objc = ctypes.CDLL("/usr/lib/libobjc.A.dylib")
 ctypes.CDLL("/System/Library/Frameworks/AppKit.framework/AppKit")
 objc.objc_getClass.restype = ctypes.c_void_p
@@ -409,13 +410,11 @@ objc.objc_getClass.argtypes = [ctypes.c_char_p]
 objc.sel_registerName.restype = ctypes.c_void_p
 objc.sel_registerName.argtypes = [ctypes.c_char_p]
 
-
 def objc_msg(receiver, selector, restype=ctypes.c_void_p, *args):
     send = objc.objc_msgSend
     send.restype = restype
     send.argtypes = [ctypes.c_void_p, ctypes.c_void_p] + [type(arg) for arg in args]
     return send(receiver, objc.sel_registerName(selector.encode()), *args)
-
 
 def visible_cocoa_window_count():
     app_class = objc.objc_getClass(b"NSApplication")
