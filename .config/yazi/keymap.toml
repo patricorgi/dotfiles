@@ -11,6 +11,22 @@ prepend_keymap = [
   { on = "Q", run = "plugin autosession-cursor -- save-and-quit", desc = "Quit immediately" },
   { on = "T", run = "plugin toggle-pane max-preview", desc = "Maximize or restore preview pane" },
   { on = [ "M", "s" ], run = "plugin sshfs -- menu", desc = "Open SSHFS options" },
+  { on = [ "M", "d" ], for = "linux", desc = "Kitty file actions", run = '''shell --block -- set -- %s
+if [ "$#" -eq 1 ] && [ -f "$1" ]; then
+  case "$ZMX_SESSION" in kzw-*)
+    python3 -c 'import base64, json, os, socket, sys
+p = os.path.abspath(sys.argv[1])
+if not p.isprintable(): sys.exit("Kitty requires a printable filename.")
+payload = json.dumps([socket.gethostname(), p]).encode("ascii")
+print("\033]1337;SetUserVar=kzw_file_menu=" + base64.b64encode(payload).decode("ascii") + "\007", end="")' "$1" && exit
+  ;; esac
+  echo "Open this link in Kitty and choose Save:"
+  command ls -db --hyperlink=always -- "$1"
+else
+  echo "Highlight or mark exactly one regular file to download."
+fi
+echo "Press Enter to return to Yazi."
+IFS= read -r reply''' },
   { on = [ "M", "M" ], run = "plugin sshfs -- mount --jump", desc = "Mount SSHFS host and jump" },
   { on = [ "M", "Z" ], run = "plugin sshfs -- frecency", desc = "SSHFS directory frecency" },
   { on = [ "M", "U" ], run = "plugin sshfs -- unmount", desc = "Unmount SSHFS" },
