@@ -4,3 +4,22 @@ complete -f -X '*.@(tex|bk|pdf|yaml|log|root|joblib)' p python python3
 complete -f -X '*.@(pdf|yaml|log|joblib|py)' rl root
 complete -f -X '*.@(root|joblib|py|yaml|sh|digi|log|cpp|h)' xo
 complete -f -X '*.@(o|so|so.!(conf|*/*)|a|[rs]pm|gif|jp?(e)g|mp3|mp?(e)g|avi|asf|ogg|class|foo|bar|pdf)' v vi vim gvim rvim view rview rgvim rgview gview
+_kzw_complete() {
+    local cur=${COMP_WORDS[COMP_CWORD]} word
+    local -a words
+    COMPREPLY=()
+
+    case "$COMP_CWORD:${COMP_WORDS[1]-}" in
+        1:*) words=(attach check close-pane close-tab create detach events
+                    inspect inventory kill kill-workspace list new-pane rename retry-close
+                    retry-create save server-stop sessions start --help) ;;
+        2:sessions) words=(list bash-hook --help) ;;
+        *) return 0 ;;
+    esac
+
+    for word in "${words[@]}"; do
+        [[ $word == "$cur"* ]] && COMPREPLY+=("$word")
+    done
+    return 0
+}
+complete -F _kzw_complete kzw

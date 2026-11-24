@@ -83,4 +83,4 @@ Status:children_add(function(self)
 	end
 end, 3300, Status.LEFT)
 
-require("wifi-close-tabs"):setup()
+setup_plugin("wifi-close-tabs")
