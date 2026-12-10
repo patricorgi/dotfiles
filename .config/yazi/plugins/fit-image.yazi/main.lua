@@ -1,7 +1,7 @@
 local M = {}
 
-function M:show(job, source)
-	local cache = ya.file_cache(job)
+function M:show(job, source, cache)
+	cache = cache or ya.file_cache(job)
 	if not cache or job.area.w == 0 or job.area.h == 0 then
 		return ya.image_show(source, job.area)
 	end

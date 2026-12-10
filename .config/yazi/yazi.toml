@@ -52,13 +52,21 @@ reveal = [
 rootbrowse = [{ run = 'rootbrowse "$1"', orphan = true, for = "unix" }]
 rbtuple = [{ run = '''bash -lc 'source "$HOME/dotfiles/bash/functions"; rbtuple "$@"' rbtuple "$@"''', desc = "rbtuple", orphan = true, for = "unix" }]
 root = [{ run = 'exec "${XDG_CONFIG_HOME:-$HOME/.config}/yazi/scripts/yazi_root.sh" "$@"', block = false, orphan = true, for = "unix", desc = "Load macro in bkg" }]
+root_on_mac = [{ run = 'python3 "${YAZI_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yazi}/scripts/kzw_root_macro.py" %s', block = true, for = "linux", desc = "Run in Local ROOT" }]
 root_no_pull = [{ run = 'exec "${XDG_CONFIG_HOME:-$HOME/.config}/yazi/scripts/yazi_root_without_pull.sh" "$1"', block = false, orphan = true, for = "unix", desc = "Display without pull" }]
 root_zoom = [{ run = 'exec "${XDG_CONFIG_HOME:-$HOME/.config}/yazi/scripts/yazi_root_zoom_prompt.sh" "$1"', block = true, orphan = false, for = "unix", desc = "Display with axis zoom" }]
 root_compare_2d = [{ run = 'exec "${XDG_CONFIG_HOME:-$HOME/.config}/yazi/scripts/yazi_root_compare_2d.sh" "$@"', block = false, orphan = true, for = "unix", desc = "Compare selected 2D macro pairs" }]
 rootpair = [{ run = '''dir="$1"; set --; for name in h_mjpsipi2h.C h_mjpsipih.C h_mjpsik2h.C h_mjpsikh.C; do macro="$dir/$name"; [ -f "$macro" ] && set -- "$@" "$macro"; done; [ "$#" -gt 0 ] && exec "${XDG_CONFIG_HOME:-$HOME/.config}/yazi/scripts/yazi_root.sh" "$@"''', block = false, orphan = true, for = "unix", desc = "Open h and 2h pi/K macros" }]
 exotics10x = [{ run = 'YAZI_SCALE_EXOTICS=10 exec "${XDG_CONFIG_HOME:-$HOME/.config}/yazi/scripts/yazi_root.sh" "$@"', block = false, orphan = true, for = "unix", desc = "Load macro, scale exotic PDFs 10x" }]
 sioyek = [{ run = 'sioyek "$1"', orphan = true, for = "unix" }]
-skim = [{ run = 'open -a "Preview" "$1"', desc = "Preview", orphan = true, for = "macos" }]
+skim = [
+  { run = 'open -a Skim %s', desc = "Skim", orphan = true, for = "macos" },
+  { run = 'python3 "${YAZI_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yazi}/scripts/kzw_viewer.py" pdf %s', desc = "Live PDF in Skim", block = true, for = "linux" },
+]
+preview_image = [
+  { run = 'open -b com.apple.Preview %s', desc = "Preview", orphan = true, for = "macos" },
+  { run = 'python3 "${YAZI_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yazi}/scripts/kzw_viewer.py" image %s', desc = "Preview on Mac", block = true, for = "linux" },
+]
 x11_pdf = [{ run = 'bash "${XDG_CONFIG_HOME:-$HOME/.config}/yazi/scripts/yazi_x11_pdf.sh" "$@"', desc = "Open via X11", for = "linux" }]
 x11_png = [{ run = '''if [ -n "$SSH_CONNECTION" ] && [ -n "$DISPLAY" ]; then for viewer in mupdf-gl feh nsxiv sxiv imv eog ristretto; do if command -v "$viewer" >/dev/null; then exec "$viewer" "$@"; fi; done; fi; exec xdg-open "$@"''', desc = "Open via X11", for = "linux" }]
 zathura = [{ run = 'zathura "$1"', orphan = true, for = "unix" }]
@@ -76,13 +84,14 @@ prepend_rules = [
     "reveal",
   ] },
   { mime = "application/pdf", use = [
+    "skim",
     "x11_pdf",
     "open",
-    "skim",
     "zathura",
     "reveal",
   ] },
-  { mime = "image/png", use = [
+  { mime = "image/*", use = [
+    "preview_image",
     "x11_png",
     "open",
   ] },
@@ -93,12 +102,13 @@ prepend_rules = [
     "yac",
   ] },
     { url = "*.C", use = [
+      "edit",
+      "root_on_mac",
       "root",
       "root_compare_2d",
       "root_no_pull",
       "root_zoom",
       "exotics10x",
-     "edit",
    ] },
 ]
 
@@ -120,7 +130,6 @@ preloaders = [
   { mime = "image/svg+xml", run = "nopreview svg" },
   { mime = "image/*", run = "nopreview image" },
   { mime = "video/*", run = "nopreview video" },
-  { mime = "application/pdf", run = "nopreview pdf" },
   { mime = "font/*", run = "nopreview font" },
   { mime = "application/ms-opentype", run = "nopreview font" },
 ]
@@ -130,7 +139,7 @@ preloaders = [
 # ]
 previewers = [
   { url = "*/", run = "folder", sync = true },
-  { url = "/Users/*/SSHFS/**/*.pdf", run = "nopreview sshfs-pdf" },
+  { url = "/Users/*/SSHFS/**/*.pdf", run = "nopreview fit-pdf --remote" },
   { url = "*.C", run = "nopreview root-preview --fallback=code" },
   # Code
   { mime = "text/*", run = "nopreview code" },

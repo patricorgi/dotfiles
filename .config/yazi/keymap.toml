@@ -11,6 +11,7 @@ prepend_keymap = [
   { on = "Q", run = "plugin autosession-cursor -- save-and-quit", desc = "Quit immediately" },
   { on = "T", run = "plugin toggle-pane max-preview", desc = "Maximize or restore preview pane" },
   { on = [ "M", "s" ], run = "plugin sshfs -- menu", desc = "Open SSHFS options" },
+  { on = [ "M", "p" ], for = "linux", desc = "Toggle live PDF in Skim", run = 'shell --block -- python3 "${YAZI_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yazi}/scripts/kzw_viewer.py" toggle %s' },
   { on = [ "M", "d" ], for = "linux", desc = "Kitty file actions", run = '''shell --block -- set -- %s
 if [ "$#" -eq 1 ] && [ -f "$1" ]; then
   case "$ZMX_SESSION" in kzw-*)
