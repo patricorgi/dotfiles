@@ -8,8 +8,8 @@ show_error() {
 }
 
 queue_snapshot() {
-	local output rc raw rest n cluster proc owner status qdate out err iwd cmd started now seconds elapsed status_name submitted id display_iwd trimmed parent
-	output=$(condor_q -nobatch -af:t ClusterId ProcId Owner JobStatus QDate Out Err Iwd Cmd JobStartDate 2>&1)
+	local output rc raw rest n cluster proc owner status qdate out err iwd cmd wall shadow server_time now seconds elapsed status_name submitted id display_iwd trimmed parent
+	output=$(condor_q -nobatch -af:t ClusterId ProcId Owner JobStatus QDate Out Err Iwd Cmd RemoteWallClockTime ShadowBday ServerTime 2>&1)
 	rc=$?
 	if (( rc != 0 )); then
 		show_error "condor_q failed (status $rc):"$'\n'"$output"
@@ -21,7 +21,7 @@ queue_snapshot() {
 		[[ -n $raw ]] || continue
 		rest=$raw
 		local fields=()
-		for n in {1..9}; do
+		for n in {1..11}; do
 			[[ $rest == *$'\t'* ]] || {
 				show_error 'condor_q returned a malformed row (expected tab-separated fields).'
 				return 1
@@ -43,7 +43,9 @@ queue_snapshot() {
 		err=${fields[6]}
 		iwd=${fields[7]}
 		cmd=${fields[8]}
-		started=${fields[9]}
+		wall=${fields[9]}
+		shadow=${fields[10]}
+		server_time=${fields[11]}
 		# The preview contains the complete path; retain just four trailing levels in the row.
 		trimmed=${iwd%/}
 		display_iwd=${trimmed##*/}
@@ -60,7 +62,25 @@ queue_snapshot() {
 
 		case $status in
 			1) status_name=Idle ;;
-			2) status_name=Running ;;
+			2)
+				status_name=-
+				# Like condor_q's cumulative wall time: prior allocations plus
+				# this shadow's age (not JobCurrentStartDate, which can overlap).
+				# Allocation time includes suspension and transfer overhead.
+				if [[ $wall =~ ^[0-9]+([.][0-9]+)?$ && $shadow =~ ^[0-9]+$ ]]; then
+					seconds=$(( 10#${wall%%.*} ))
+					if (( 10#$shadow == 0 )); then
+						: # Running may precede shadow startup; no current allocation yet.
+					elif [[ $server_time =~ ^[1-9][0-9]*$ ]] && (( server_time >= 10#$shadow )); then
+						seconds=$(( seconds + server_time - 10#$shadow ))
+					else
+						seconds=-1
+					fi
+					if (( seconds >= 0 )); then
+						printf -v status_name '%dh%dmin' "$(( seconds / 3600 ))" "$(( seconds / 60 % 60 ))"
+					fi
+				fi
+				;;
 			3) status_name=Removed ;;
 			4) status_name=Completed ;;
 			5) status_name=Held ;;
@@ -75,10 +95,10 @@ queue_snapshot() {
 		else
 			submitted=$qdate
 		fi
-		[[ $started =~ ^[1-9][0-9]*$ ]] || started=$qdate
+		# Queue age is always since submission, including time waiting idle.
 		elapsed=-
-		if [[ $started =~ ^[1-9][0-9]*$ ]]; then
-			seconds=$(( now - started ))
+		if [[ $qdate =~ ^[1-9][0-9]*$ ]]; then
+			seconds=$(( now - qdate ))
 			if (( seconds >= 0 )); then
 				printf -v elapsed '%dh%dmin' "$(( seconds / 3600 ))" "$(( seconds / 60 % 60 ))"
 			fi
@@ -93,7 +113,7 @@ queue_snapshot() {
 pick() {
 	# Ignore user defaults that could change the output protocol or add actions.
 	FZF_DEFAULT_OPTS= FZF_DEFAULT_OPTS_FILE=/dev/null fzf \
-		--height=100% --layout=reverse --no-multi --no-sort \
+		--height=100% --layout=reverse --no-multi --no-sort --cycle \
 		--delimiter=$'\t' --with-nth=1,2,4,9,8 --tabstop=1 \
 		--preview 'out={5}; iwd={7}; elapsed={9};
 			elapsed=${elapsed% };
@@ -110,7 +130,7 @@ pick() {
 				printf "(Out file is not readable yet.)\n"
 			fi' \
 		--preview-window 'down,40%,wrap' \
-		--bind 'alt-p:toggle-preview,ctrl-f:page-down,ctrl-b:page-up' "$@"
+		--bind 'alt-p:toggle-preview,ctrl-f:page-down,ctrl-b:page-up,ctrl-u:page-up,ctrl-d:page-down' "$@"
 }
 
 selection_position() {
@@ -159,10 +179,10 @@ while :; do
 	position=$(selection_position "$rows" "$selected_id" "$query") || position=
 	picker_args=(
 		--print-query
-		--expect=ctrl-r,ctrl-e,ctrl-q
+		--expect=ctrl-r,ctrl-e,ctrl-q,ctrl-v
 		--query="$query"
 		--prompt='Condor queue> '
-		--header='Enter: follow Out | Ctrl-E: follow Err | Ctrl-Q: condor_q | Ctrl-R: refresh | Esc: close (DAGMan controllers hidden)'
+		--header='Enter: follow Out | Ctrl-V: view Out in nvim | Ctrl-E: follow Err | Ctrl-Q: condor_q | Ctrl-R: refresh | Esc: close (DAGMan controllers hidden)'
 	)
 	if [[ -n $position ]]; then
 		picker_args+=(--bind "load:pos($position)")
@@ -227,6 +247,17 @@ while :; do
 		continue
 	fi
 	out=$RESOLVED_OUT
+
+	if [[ $key == ctrl-v ]]; then
+		if ! command -v nvim >/dev/null 2>&1; then
+			show_error 'Required command not found: nvim'
+		elif [[ ! -f $out || ! -r $out ]]; then
+			show_error "Out file is not readable yet: $out"
+		else
+			nvim -R -n -- "$out"
+		fi
+		continue
+	fi
 
 	printf 'Waiting for %s to be created...\n' "$out"
 	while [[ ! -f $out ]]; do sleep 1; done
