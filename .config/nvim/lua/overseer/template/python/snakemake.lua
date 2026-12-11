@@ -94,7 +94,7 @@ end
 ---@param opts overseer.SearchParams
 ---@return nil|string
 local function exist_makefile(opts)
-  return vim.fs.find('Snakefile', { upward = true, type = 'file', path = opts.dir })[1]
+  return vim.fs.find('Snakefile', { upward = true, type = 'file', follow = true, path = opts.dir })[1]
 end
 
 ---@type overseer.TemplateFileProvider

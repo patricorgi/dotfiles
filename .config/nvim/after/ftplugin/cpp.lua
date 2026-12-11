@@ -33,7 +33,8 @@ local function switch_source_header(bufnr, client)
             vim.notify('corresponding file cannot be determined')
             return
         end
-        vim.cmd.edit(vim.uri_to_fname(result))
+        local uri_to_fname = vim.uri and vim.uri.to_fname or vim.uri_to_fname
+        vim.cmd.edit(uri_to_fname(result))
     end, bufnr)
 end
 

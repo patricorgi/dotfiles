@@ -5,6 +5,7 @@ vim.o.foldenable = true
 vim.o.foldmethod = 'expr'
 vim.o.fillchars = [[eob: ,fold: ,foldopen:,foldsep: ,foldclose:]]
 vim.o.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
+local captures_at_pos = require('config.treesitter_compat').captures_at_pos
 
 -- Source: https://www.reddit.com/r/neovim/comments/1fzn1zt/custom_fold_text_function_with_treesitter_syntax/
 local function fold_virt_text(result, start_text, lnum)
@@ -19,7 +20,7 @@ local function fold_virt_text(result, start_text, lnum)
         if sem_tokens and #sem_tokens > 0 then
             new_hl = '@' .. sem_tokens[1].type
         else
-            local captures = vim.treesitter.get_captures_at_pos(0, lnum, i - 1)
+            local captures = captures_at_pos(0, lnum, i - 1)
             if #captures > 0 then
                 local top          = captures[1]
                 local top_priority = (top.metadata and tonumber(top.metadata.priority)) or 0

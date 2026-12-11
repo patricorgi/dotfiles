@@ -475,7 +475,15 @@ function M.setup()
 		end,
 	})
 
-	api.nvim_create_autocmd({ "BufFilePost", "BufModifiedSet", "BufWritePost" }, {
+	local file_events = { "BufFilePost", "BufWritePost" }
+	local file_options = { "modifiable", "readonly" }
+	if vim.fn.exists("##BufModifiedSet") == 1 then
+		table.insert(file_events, "BufModifiedSet")
+	else
+		table.insert(file_options, "modified")
+	end
+
+	api.nvim_create_autocmd(file_events, {
 		group = augroup,
 		callback = function(ev)
 			update_file_segment(ev.buf)
@@ -512,7 +520,7 @@ function M.setup()
 
 	api.nvim_create_autocmd("OptionSet", {
 		group = augroup,
-		pattern = { "modifiable", "readonly" },
+		pattern = file_options,
 		callback = function()
 			update_file_segment(api.nvim_get_current_buf())
 			redrawstatus()
