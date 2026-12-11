@@ -27,7 +27,11 @@ M.reset_overseerlist_width = function()
 		local ft = vim.api.nvim_get_option_value("filetype", { buf = buf })
 		if ft == "OverseerList" then
 			local target_width = math.floor(vim.o.columns * 0.2)
-			vim.api.nvim_win_set_width(win, target_width)
+			if vim.api.nvim_win_resize then
+				vim.api.nvim_win_resize(win, target_width, -1, {})
+			else
+				vim.api.nvim_win_set_width(win, target_width)
+			end
 			break
 		end
 	end

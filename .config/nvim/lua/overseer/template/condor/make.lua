@@ -15,7 +15,7 @@ return {
     cwd = {
       optional = false,
       default = vim.fs.dirname(
-        vim.fs.find("Makefile", { upward = true, type = "file", path = vim.fn.expand "%:p:h" })[1]
+        vim.fs.find("Makefile", { upward = true, type = "file", follow = true, path = vim.fn.expand "%:p:h" })[1]
       ),
     },
   },

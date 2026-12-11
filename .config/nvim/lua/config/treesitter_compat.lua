@@ -1,5 +1,12 @@
 local M = {}
 
+function M.captures_at_pos(buf, row, col)
+	if vim.treesitter.get_captures then
+		return vim.treesitter.get_captures(buf, { row, col })
+	end
+	return vim.treesitter.get_captures_at_pos(buf, row, col)
+end
+
 function M.setup()
 	if not vim.treesitter or not vim.treesitter.query or not vim.treesitter.query.add_directive then
 		return
@@ -12,12 +19,7 @@ function M.setup()
 	-- Re-register this after nvim-treesitter loads: its implementation assumes
 	-- captures are TSNode objects, while Neovim 0.12 may return a node list.
 	vim.treesitter.query.add_directive("set-lang-from-info-string!", function(match, _, source, predicate, metadata)
-		local capture = predicate[2]
-		if type(capture) ~= "string" or capture:sub(1, 1) ~= "@" then
-			return
-		end
-
-		local node = match[capture:sub(2)] or match[predicate[2]]
+		local node = match[predicate[2]]
 		if type(node) == "table" then
 			node = node[#node]
 		end

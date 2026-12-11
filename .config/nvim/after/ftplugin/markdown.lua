@@ -230,7 +230,7 @@ local function fold_virt_text(result, start_text, lnum)
   end
 
   -- ts highlight
-  local captured_highlights = vim.treesitter.get_captures_at_pos(0, lnum, 0)
+  local captured_highlights = require('config.treesitter_compat').captures_at_pos(0, lnum, 0)
   if #captured_highlights == 0 then
     table.insert(result, { pad_to_eol(start_text), ext_hl_str or 'Normal' })
     return
