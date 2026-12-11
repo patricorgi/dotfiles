@@ -36,19 +36,9 @@ vim.opt.showmode = false
 --  Schedule the setting after `UiEnter` because it can increase startup-time.
 --  Remove this option if you want your OS clipboard to remain independent.
 --  See `:help 'clipboard'`
-if vim.env.TMUX and vim.env.TMUX ~= '' then
-  vim.g.clipboard = {
-    name = 'tmux',
-    copy = {
-      ['+'] = { 'tmux', 'load-buffer', '-w', '-' },
-      ['*'] = { 'tmux', 'load-buffer', '-w', '-' },
-    },
-    paste = {
-      ['+'] = { 'tmux', 'save-buffer', '-' },
-      ['*'] = { 'tmux', 'save-buffer', '-' },
-    },
-    cache_enabled = 1,
-  }
+local clipboard = require('config.clipboard')
+if clipboard then
+  vim.g.clipboard = clipboard
 end
 vim.schedule(function()
   vim.opt.clipboard = 'unnamedplus'
