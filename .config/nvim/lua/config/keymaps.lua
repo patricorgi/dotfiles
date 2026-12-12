@@ -13,7 +13,11 @@ vim.keymap.set(
 	"v:count == 0 ? 'gk' : 'k'",
 	{ expr = true, silent = true, desc = "Move cursor up" }
 )
-vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>")
+if vim.fn.has("nvim-0.13") == 1 then
+	require("config.multicursor")
+else
+	vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>")
+end
 vim.keymap.set("n", "\\", "<CMD>:sp<CR>", { desc = "Split window horizontally" })
 vim.keymap.set("n", "|", "<CMD>:vsp<CR>", { desc = "Split window vertically" })
 -- lua dev
