@@ -1,0 +1,5 @@
+{
+  "name": "opencode-kitty-upload",
+  "type": "module",
+  "exports": { "./tui": "./tui.tsx" }
+}
