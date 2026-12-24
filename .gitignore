@@ -1,6 +1,7 @@
 *.pyc
 .DS_Store
 *info.plist
+/.config/gh/
 .config/lazygit/state.yml
 .config/ranger/trash_history
 .config/lazygit/state.yml
