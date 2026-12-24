@@ -26,6 +26,8 @@ setup_plugin("sshfs", {
 })
 setup_plugin("zoxide-track")
 setup_plugin("autosession-cursor")
+setup_plugin("drag-badge")
+setup_plugin("drag-resume")
 
 function Linemode:size_and_mtime()
 	local year = os.date("%Y")
