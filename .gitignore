@@ -43,6 +43,8 @@ install
 !.config/yazi/plugins/fit-image.yazi/**
 !.config/yazi/plugins/fit-pdf.yazi/
 !.config/yazi/plugins/fit-pdf.yazi/**
+!.config/yazi/plugins/kzw-progress.yazi/
+!.config/yazi/plugins/kzw-progress.yazi/**
 !.config/yazi/plugins/fit-video.yazi/
 !.config/yazi/plugins/fit-video.yazi/**
 

@@ -4,8 +4,35 @@ import base64
 import json
 import os
 from pathlib import Path
+import secrets
 import socket
+import subprocess
 import sys
+
+
+def send(key, value):
+    data = json.dumps(value).encode("ascii")
+    print(f"\033]1337;SetUserVar={key}={base64.b64encode(data).decode('ascii')}\007", end="")
+
+
+def progress(path):
+    receiver = os.environ.get("YAZI_ID", "")
+    if not receiver.isdigit():
+        return
+    token = secrets.token_hex(8)
+    try:
+        size = path.stat().st_size
+        subprocess.run(["ya", "emit", "plugin", "kzw-progress", "start " + token],
+                       check=True, timeout=0.4, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return
+    # Separate metadata keeps the two-field open request compatible with older Macs.
+    # Non-interactive SSH may have no XDG_RUNTIME_DIR. Select the same Yazi
+    # socket namespace without passing an arbitrary path to the SSH helper.
+    metadata = [receiver, token, size]
+    if os.environ.get("XDG_RUNTIME_DIR", "").rstrip("/") == f"/run/user/{os.getuid()}":
+        metadata.append("runtime")
+    send("kzw_pdf_progress", metadata)
 
 
 def main(mode, *files):
@@ -19,8 +46,9 @@ def main(mode, *files):
         path = Path(files[0]).absolute()
         if path.is_file() and str(path).isprintable() and (mode == "image" or path.suffix.lower() == ".pdf"):
             key = {"pdf": "kzw_open_pdf", "toggle": "kzw_live_pdf", "image": "kzw_open_image"}[mode]
-            data = json.dumps([socket.gethostname(), str(path)]).encode("ascii")
-            print(f"\033]1337;SetUserVar={key}={base64.b64encode(data).decode('ascii')}\007", end="")
+            if mode == "pdf":
+                progress(path)
+            send(key, [socket.gethostname(), str(path)])
             return
     input("Highlight or mark one file in a remote kzw pane. Press Enter to return.")
 
