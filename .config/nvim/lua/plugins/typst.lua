@@ -1,4 +1,4 @@
-vim.api.nvim_create_user_command("TypstPreview", function(opts)
+local function setup()
 	vim.pack.add({
 		{ src = "https://github.com/chomosuke/typst-preview.nvim" },
 	})
@@ -46,7 +46,10 @@ delay 1
 		host = "127.0.0.1",
 		open_cmd = remote and "true" or nil,
 	})
-	-- Re-run the original command
+end
+
+vim.api.nvim_create_user_command("TypstPreview", function(opts)
+	setup()
 	vim.cmd({
 		cmd = "TypstPreview",
 		args = opts.fargs,
@@ -57,3 +60,40 @@ end, {
 	bang = true,
 	desc = "Lazy-load typst-preview.nvim",
 })
+
+-- Run before the plugin stops its servers on VimLeavePre.
+vim.api.nvim_create_autocmd("VimLeavePre", {
+	callback = function()
+		local servers = package.loaded["typst-preview.servers"]
+		if vim.v.exitreason ~= "restart" or not servers then return end
+		local previews = {}
+		for _, s in ipairs(servers.get_all()) do
+			table.insert(previews, { s.path, s.mode, s.link })
+		end
+		if #previews > 0 then
+			local data = vim.fn.string(vim.json.encode(previews))
+			vim.fn.writefile({ "call luaeval('require(\"plugins.typst\")(_A)', " .. data .. ")" }, vim.v.this_session, "a")
+		end
+	end,
+})
+
+return function(data)
+	setup()
+	local servers = require("typst-preview.servers")
+	local opts = require("typst-preview.config").opts
+	local utils = require("typst-preview.utils")
+	local visit, port, pending = utils.visit, opts.port, {}
+	-- Tinymist reports the URL asynchronously. Skip only the first visit per restored URL.
+	utils.visit = function(link)
+		if not pending[link] then return visit(link) end
+		pending[link] = nil
+		if not next(pending) then utils.visit = visit end
+	end
+	for _, preview in ipairs(vim.json.decode(data)) do
+		local path, mode, link = unpack(preview)
+		pending[link] = true
+		opts.port = tonumber(link:match(":(%d+)$"))
+		servers.init(path, mode, require("typst-preview.events").listen)
+	end
+	opts.port = port
+end
